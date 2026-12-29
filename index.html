@@ -54,6 +54,12 @@
     <script type="module" src="hero.js"></script>
     
     <link rel="stylesheet" href="style.css">
+<style>
+        #req-box { width: min(92vw, 480px); margin: auto; padding: 1.5rem; color: #e8eef5; background: #0d1520; border: 1px solid #2b3d52; border-radius: 12px; }
+        #req-box::backdrop { background: rgba(2, 5, 10, 0.8); }
+        #req-box h3 { margin-top: 0; }
+        #req-box .btn { background: transparent; color: #e8eef5; margin: 0 0.5rem 0.6rem 0; font: inherit; cursor: pointer; }
+    </style>
 </head>
 <body>
 
@@ -294,7 +300,7 @@
                 <li>Online as a working demo with sample restaurants and simulated payments.</li>
             </ul>
             <a href="https://vunch1.vercel.app" target="_blank" rel="noopener" class="btn">Try the demo</a>
-            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Vunch&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Vunch.%20My%20name%20and%20reason%3A%20" class="btn">Request access</a>
+            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Vunch&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Vunch.%20My%20name%20and%20reason%3A%20" class="btn" data-request="Vunch">Request access</a>
         </div>
 
         <div class="project-card">
@@ -312,7 +318,7 @@
                 <li>Implemented user accounts, a tiered subscription model (Guest/Pro/Enterprise), and payment integration.</li>
                 <li>Integrated real-time voice listening and instant spoken answers using generative AI.</li>
             </ul>
-            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Wyrmcue&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Wyrmcue.%20My%20name%20and%20reason%3A%20" class="btn">Request access</a>
+            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Wyrmcue&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Wyrmcue.%20My%20name%20and%20reason%3A%20" class="btn" data-request="Wyrmcue">Request access</a>
         </div>
 
         <div class="project-card">
@@ -365,7 +371,7 @@
                 <li>Runs automatically in the cloud, backtests each strategy on past data and limits losses with built-in risk rules.</li>
                 <li>Created a 3D city that shows what the bot does, where every worker is one real step of its latest run.</li>
             </ul>
-            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Bitcoin%20Paper-Trading%20Bot&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Bitcoin%20Paper-Trading%20Bot.%20My%20name%20and%20reason%3A%20" class="btn">Request access</a>
+            <a href="mailto:adham_689@icloud.com?subject=Access%20request%3A%20Bitcoin%20Paper-Trading%20Bot&amp;body=Hi%20Adham%2C%20I%20would%20like%20to%20request%20access%20to%20Bitcoin%20Paper-Trading%20Bot.%20My%20name%20and%20reason%3A%20" class="btn" data-request="Bitcoin Paper-Trading Bot">Request access</a>
         </div>
 
         <div class="project-card">
@@ -485,5 +491,40 @@
         });
     </script>
 
+    <dialog id="req-box" aria-labelledby="req-title">
+        <h3 id="req-title">Request access</h3>
+        <p>Choose how to email me. The message is already written, so just add your name and reason, then press Send.</p>
+        <a id="req-gmail" class="btn" target="_blank" rel="noopener" href="#">Open in Gmail</a>
+        <a id="req-outlook" class="btn" target="_blank" rel="noopener" href="#">Open in Outlook</a>
+        <a id="req-app" class="btn" href="#">Open in email app</a>
+        <p class="req-mail">Or write to <strong>adham_689@icloud.com</strong> <button type="button" id="req-copy" class="btn">Copy email</button></p>
+        <button type="button" id="req-close" class="btn">Close</button>
+    </dialog>
+    <script>
+    (function () {
+        var box = document.getElementById('req-box'), to = 'adham_689@icloud.com';
+        var get = function (id) { return document.getElementById(id); };
+        if (!box.showModal) return;
+        document.querySelectorAll('[data-request]').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+                e.preventDefault();
+                var p = b.dataset.request, s = encodeURIComponent('Access request: ' + p);
+                var t = encodeURIComponent('Hi Adham,\n\nI would like to request access to ' + p + '.\n\nMy name and company:\nMy reason:\n');
+                get('req-title').textContent = 'Request access: ' + p;
+                get('req-gmail').href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + to + '&su=' + s + '&body=' + t;
+                get('req-outlook').href = 'https://outlook.live.com/mail/0/deeplink/compose?to=' + to + '&subject=' + s + '&body=' + t;
+                get('req-app').href = 'mailto:' + to + '?subject=' + s + '&body=' + t;
+                get('req-copy').textContent = 'Copy email';
+                box.showModal();
+            });
+        });
+        get('req-copy').addEventListener('click', function () {
+            var c = this;
+            navigator.clipboard.writeText(to).then(function () { c.textContent = 'Copied'; }, function () { c.textContent = 'Please copy it by hand'; });
+        });
+        get('req-close').addEventListener('click', function () { box.close(); });
+        box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
+    })();
+    </script>
 </body>
 </html>
