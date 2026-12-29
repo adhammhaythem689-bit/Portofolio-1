@@ -1,308 +1,275 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const canvas = document.getElementById('hero-canvas');
-const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BG = 0x070b12;
+const FLOOR_Y = -1.45;
 
-if (canvas && window.WebGLRenderingContext && !prefersReduced) {
+const NOISE_GLSL = `
+  float hash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float noise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+      f.z);
+  }
+  float fbm(vec3 p) {
+    return 0.55 * noise(p) + 0.28 * noise(p * 2.1) + 0.17 * noise(p * 4.3);
+  }
+`;
+
+const canvas = document.getElementById('hero-canvas');
+if (canvas) {
   try {
-    init();
+    init(canvas);
   } catch (e) {
-    console.warn('Hero scene failed, falling back to static background.', e);
+    console.warn('3D hero unavailable, using the static background.', e);
     canvas.style.display = 'none';
   }
 }
 
-// ---------- lightweight value-noise (no external dependency) ----------
-function hash3(x, y, z) {
-  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return h - Math.floor(h);
-}
-function noise3(x, y, z) {
-  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-  const xf = x - xi, yf = y - yi, zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const w = zf * zf * (3 - 2 * zf);
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const c000 = hash3(xi, yi, zi), c100 = hash3(xi + 1, yi, zi);
-  const c010 = hash3(xi, yi + 1, zi), c110 = hash3(xi + 1, yi + 1, zi);
-  const c001 = hash3(xi, yi, zi + 1), c101 = hash3(xi + 1, yi, zi + 1);
-  const c011 = hash3(xi, yi + 1, zi + 1), c111 = hash3(xi + 1, yi + 1, zi + 1);
-  const x00 = lerp(c000, c100, u), x10 = lerp(c010, c110, u);
-  const x01 = lerp(c001, c101, u), x11 = lerp(c011, c111, u);
-  const y0 = lerp(x00, x10, v), y1 = lerp(x01, x11, v);
-  return lerp(y0, y1, w) * 2 - 1;
-}
-
-function displaceGeometry(geo, amp) {
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const n = noise3(x * 1.8, y * 1.8, z * 1.8);
-    const scale = 1 + n * amp;
-    pos.setXYZ(i, x * scale, y * scale, z * scale);
-  }
-  pos.needsUpdate = true;
-}
-
-function makeTexture(size, painter) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      painter(img.data, (y * size + x) * 4, x, y);
+function brushedMetalMaps() {
+  const w = 512, h = 64;
+  const make = (paint) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    paint(img.data);
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4, 1);
+    return t;
+  };
+  const rows = Array.from({ length: h }, () => Math.random());
+  const roughness = make((d) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = 120 + rows[y] * 110 + Math.random() * 20;
+      d[i + 3] = 255;
     }
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-function makeNormalTexture(size) {
-  return makeTexture(size, (d, i, x, y) => {
-    const nx = noise3(x * 0.08, y * 0.08, 0);
-    const ny = noise3(x * 0.08, y * 0.08, 10);
-    d[i] = 128 + nx * 60;
-    d[i + 1] = 128 + ny * 60;
-    d[i + 2] = 255;
-    d[i + 3] = 255;
   });
-}
-
-function makeRoughnessTexture(size) {
-  return makeTexture(size, (d, i, x, y) => {
-    const n = (noise3(x * 0.05, y * 0.05, 5) + 1) * 0.5;
-    const v = 70 + n * 150;
-    d[i] = d[i + 1] = d[i + 2] = v;
-    d[i + 3] = 255;
+  const normal = make((d) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      d[i] = 128;
+      d[i + 1] = 128 + (rows[(y + 1) % h] - rows[y]) * 60;
+      d[i + 2] = 255;
+      d[i + 3] = 255;
+    }
   });
+  return { roughness, normal };
 }
 
-function makeAOTexture(size) {
-  // crude ambient-occlusion-like darkening: cellular noise, darker in "crevices"
-  return makeTexture(size, (d, i, x, y) => {
-    const n = (noise3(x * 0.04, y * 0.04, 20) + 1) * 0.5;
-    const v = Math.pow(n, 1.4) * 255;
-    d[i] = d[i + 1] = d[i + 2] = v;
-    d[i + 3] = 255;
-  });
-}
-
-function makeCausticTexture(size) {
-  // stylised animated light-pattern (not literal water) projected onto the reflective floor
-  return makeTexture(size, (d, i, x, y) => {
-    const n1 = noise3(x * 0.06, y * 0.06, 0);
-    const n2 = noise3(x * 0.03, y * 0.03, 50);
-    const v = Math.max(0, Math.sin((n1 + n2) * 6) * 255);
-    d[i] = 150;
-    d[i + 1] = 220;
-    d[i + 2] = 255;
-    d[i + 3] = v;
-  });
-}
-
-function makeParticles(count) {
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const r = 2.5 + Math.random() * 3.5;
-    const theta = Math.random() * Math.PI * 2;
-    const y = (Math.random() - 0.3) * 3;
-    positions[i * 3] = Math.cos(theta) * r;
-    positions[i * 3 + 1] = y + 0.5;
-    positions[i * 3 + 2] = Math.sin(theta) * r;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({
-    color: 0x8fd6ff, size: 0.02, transparent: true, opacity: 0.6,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  return new THREE.Points(geo, mat);
-}
-
-function init() {
+function init(canvas) {
   const container = canvas.parentElement;
-  const isSmall = container.clientWidth < 640;
-  const width = container.clientWidth;
-  const height = container.clientHeight;
+  const small = container.clientWidth < 760;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSmall ? 1.5 : 2));
-  renderer.setSize(width, height);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 1.75));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; // soft directional shadow
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; // ACES filmic tone mapping
-  renderer.toneMappingExposure = 0.95;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x060a14);
-  scene.fog = new THREE.FogExp2(0x060a14, isSmall ? 0.07 : 0.055); // volumetric-style depth fog
+  scene.background = new THREE.Color(BG);
+  scene.fog = new THREE.FogExp2(BG, 0.075);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.35;
 
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-  camera.position.set(0, 1.6, 6.5);
-  camera.lookAt(0, 0.6, 0);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
 
-  // ---- Lights ----
-  scene.add(new THREE.HemisphereLight(0x8ab4ff, 0x0b0e14, 0.55));
-
-  const key = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  key.position.set(4, 6, 3);
+  const key = new THREE.DirectionalLight(0xffe2bd, 3);
+  key.position.set(3.5, 6, 3);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 20;
-  key.shadow.radius = 6;
-  key.shadow.bias = -0.0015;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 16 });
+  key.shadow.radius = 7;
+  key.shadow.bias = -0.0008;
   scene.add(key);
 
-  const rimLight = new THREE.PointLight(0x4fd1ff, 6, 12, 2);
-  rimLight.position.set(-3, 2, -3);
-  scene.add(rimLight);
+  const rim = new THREE.PointLight(0x3fc6ff, 26, 14, 2);
+  rim.position.set(-3, 1.5, -2.5);
+  scene.add(rim);
 
-  // ---- Core geometry: procedurally displaced icosahedron ----
-  const normalMap = makeNormalTexture(256);
-  normalMap.repeat.set(3, 3);
-  const roughnessMap = makeRoughnessTexture(256);
-  roughnessMap.repeat.set(3, 3);
-  const aoMap = makeAOTexture(256);
+  const uTime = { value: 0 };
+  const rig = new THREE.Group();
+  scene.add(rig);
 
-  const geo = new THREE.IcosahedronGeometry(1.35, 24);
-  displaceGeometry(geo, 0.065); // procedural noise displacement
-  geo.computeVertexNormals();
-  geo.setAttribute('uv2', new THREE.BufferAttribute(geo.attributes.uv.array, 2));
-
-  const material = new THREE.MeshPhysicalMaterial({
-    color: 0x1c2b45,
-    metalness: 0.35,
-    roughness: 0.42,
-    roughnessMap,
-    normalMap,
-    normalScale: new THREE.Vector2(0.6, 0.6),
-    aoMap,
-    aoMapIntensity: 1.0,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.25,
-    sheen: 1.0,
-    sheenColor: new THREE.Color(0x6fb8ff),
-    sheenRoughness: 0.8,
-    transmission: 0.03, // soft translucency, a practical stand-in for subsurface scattering in a realtime renderer
-    thickness: 0.6,
-    ior: 1.3,
-    emissive: 0x08203a,
-    emissiveIntensity: 0.22,
-  });
-
-  const core = new THREE.Mesh(geo, material);
-  core.castShadow = true;
-  core.receiveShadow = true;
-  core.position.y = 0.9;
-  scene.add(core);
-
-  // ---- Fresnel rim-light shell (feeds the bloom pass) ----
-  const rimShell = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.42, 24),
+  const core = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.62, small ? 24 : 40),
     new THREE.ShaderMaterial({
-      uniforms: { glowColor: { value: new THREE.Color(0x5fd4ff) } },
+      uniforms: { uTime },
       vertexShader: `
-        varying float vFresnel;
+        uniform float uTime;
+        varying vec3 vP; varying vec3 vN; varying vec3 vV;
+        ${NOISE_GLSL}
         void main() {
-          vec3 n = normalize(normalMatrix * normal);
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vec3 v = normalize(-mv.xyz);
-          vFresnel = pow(1.0 - max(dot(n, v), 0.0), 3.2);
+          vP = position;
+          float n = fbm(position * 3.0 + uTime * 0.18);
+          vec3 p = position * (0.94 + 0.16 * n);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
           gl_Position = projectionMatrix * mv;
-        }
-      `,
+        }`,
       fragmentShader: `
-        varying float vFresnel;
-        uniform vec3 glowColor;
+        uniform float uTime;
+        varying vec3 vP; varying vec3 vN; varying vec3 vV;
+        ${NOISE_GLSL}
         void main() {
-          gl_FragColor = vec4(glowColor, vFresnel * 0.55);
-        }
-      `,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+          float n = fbm(vP * 4.2 + vec3(0.0, uTime * 0.22, 0.0));
+          float veins = pow(1.0 - abs(n * 2.0 - 1.0), 7.0);
+          float facing = max(dot(normalize(vN), normalize(vV)), 0.0);
+          float fresnel = pow(1.0 - facing, 2.6);
+          vec3 col = mix(vec3(0.01, 0.05, 0.10), vec3(0.03, 0.22, 0.36), n);
+          col += vec3(0.10, 0.62, 1.0) * veins * 1.5;
+          col += vec3(0.25, 0.75, 1.0) * fresnel * 1.3;
+          col += vec3(0.9, 0.35, 0.12) * pow(facing, 3.0) * n * 0.25;
+          gl_FragColor = vec4(col * 0.5, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
     })
   );
-  rimShell.position.copy(core.position);
-  scene.add(rimShell);
+  core.castShadow = true;
+  rig.add(core);
 
-  // ---- Reflective floor (planar reflection) ----
-  const floor = new Reflector(new THREE.CircleGeometry(9, 64), {
-    clipBias: 0.003,
-    textureWidth: width * Math.min(window.devicePixelRatio, 2),
-    textureHeight: height * Math.min(window.devicePixelRatio, 2),
-    color: 0x0a0f1a,
+  const maps = brushedMetalMaps();
+  const steel = new THREE.MeshPhysicalMaterial({
+    color: 0xaab4c0, metalness: 1, roughness: 0.55,
+    roughnessMap: maps.roughness, normalMap: maps.normal,
+    normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 0.25,
   });
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.55;
-  scene.add(floor);
+  const bronze = steel.clone();
+  bronze.color.set(0xd98a4a);
 
-  // stylised moving "caustic" light pattern on the floor
-  const causticTex = makeCausticTexture(256);
-  causticTex.repeat.set(4, 4);
-  const caustic = new THREE.Mesh(
-    new THREE.CircleGeometry(4.5, 48),
-    new THREE.MeshBasicMaterial({
-      map: causticTex, transparent: true, opacity: 0.11,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    })
-  );
-  caustic.rotation.x = -Math.PI / 2;
-  caustic.position.y = -0.54;
-  scene.add(caustic);
+  const gimbals = [];
+  let parent = rig;
+  [[1.42, 0.075, steel], [1.17, 0.065, bronze], [0.93, 0.055, steel]].forEach(([r, t, mat], i) => {
+    const g = new THREE.Group();
+    const profile = [[r - t, -t], [r + t, -t], [r + t, t], [r - t, t], [r - t, -t]].map(([x, y]) => new THREE.Vector2(x, y));
+    const ring = new THREE.Mesh(new THREE.LatheGeometry(profile, 128), mat);
+    ring.rotation.x = Math.PI / 2;
+    ring.castShadow = ring.receiveShadow = true;
+    g.add(ring);
+    const pin = new THREE.CylinderGeometry(t * 0.75, t * 0.75, 0.2, 20);
+    [-1, 1].forEach((s) => {
+      const m = new THREE.Mesh(pin, bronze);
+      if (i % 2) { m.position.x = s * (r + 0.12); m.rotation.z = Math.PI / 2; } else { m.position.y = s * (r + 0.12); }
+      m.castShadow = true;
+      g.add(m);
+    });
+    parent.add(g);
+    parent = g;
+    gimbals.push(g);
+  });
 
-  // ---- Ambient particles ----
-  const particles = makeParticles(isSmall ? 120 : 260);
-  scene.add(particles);
+  const floorGeo = new THREE.CircleGeometry(14, 64);
+  const layFloor = (mesh, lift) => {
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = FLOOR_Y + lift;
+    scene.add(mesh);
+    return mesh;
+  };
+  layFloor(new Reflector(floorGeo, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, color: 0x6b7885 }), 0);
+  layFloor(new THREE.Mesh(floorGeo, new THREE.ShaderMaterial({
+    uniforms: { uTime, uBg: { value: new THREE.Color(BG) }, uCenter: { value: new THREE.Vector2() } },
+    transparent: true, depthWrite: false,
+    vertexShader: `
+      varying vec3 vW;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uBg; uniform vec2 uCenter;
+      varying vec3 vW;
+      ${NOISE_GLSL}
+      void main() {
+        float d = length(vW.xz - uCenter);
+        vec2 q = vW.xz * 1.5;
+        q += vec2(noise(vec3(q, uTime * 0.15)), noise(vec3(q + 7.0, uTime * 0.15))) * 0.9;
+        float c = pow(1.0 - abs(noise(vec3(q * 1.6, uTime * 0.2)) * 2.0 - 1.0), 9.0);
+        vec3 col = uBg + vec3(0.10, 0.50, 0.75) * c * exp(-d * d * 0.16) * 0.55;
+        float cover = mix(0.72, 1.0, smoothstep(1.5, 7.5, d));
+        gl_FragColor = vec4(col, cover);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })), 0.005);
+  const shadowPlane = layFloor(new THREE.Mesh(floorGeo, new THREE.ShadowMaterial({ opacity: 0.55 })), 0.01);
+  shadowPlane.receiveShadow = true;
+  const floorCenter = scene.children.find((o) => o.material?.uniforms?.uCenter).material.uniforms.uCenter.value;
 
-  // ---- Postprocessing: bloom ----
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.45, 0.5, 0.25);
-  composer.addPass(bloom);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.6, 0.75));
   composer.addPass(new OutputPass());
 
-  function onResize() {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    composer.setSize(w, h);
-  }
-  window.addEventListener('resize', onResize);
+  const pointer = { x: 0, y: 0 };
+  const eased = { x: 0, y: 0 };
+  let camZ = 7;
 
-  let mx = 0, my = 0;
-  container.addEventListener('pointermove', (e) => {
-    const r = container.getBoundingClientRect();
-    mx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    my = ((e.clientY - r.top) / r.height - 0.5) * 2;
-  });
+  function pose(t) {
+    eased.x += (pointer.x - eased.x) * 0.05;
+    eased.y += (pointer.y - eased.y) * 0.05;
+    uTime.value = t;
+    gimbals[0].rotation.y = 0.5 + t * 0.16 + eased.x * 0.5;
+    gimbals[1].rotation.x = 0.7 + t * 0.23 + eased.y * 0.5;
+    gimbals[2].rotation.y = 0.9 + t * 0.31;
+    core.rotation.y = t * 0.12;
+    camera.position.set(eased.x * 0.35, 0.75 - eased.y * 0.2, camZ);
+    camera.lookAt(0, -0.05, 0);
+    composer.render();
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    const wide = w >= 900;
+    camera.aspect = w / h;
+    camZ = wide ? 6.6 : 8.6;
+    camera.updateProjectionMatrix();
+    rig.position.set(wide ? 1.75 : 0, wide ? 0.15 : 0.75, 0);
+    floorCenter.set(rig.position.x, rig.position.z);
+    key.target.position.copy(rig.position);
+    key.target.updateMatrixWorld();
+    key.position.set(rig.position.x + 3, 6, 3);
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+    if (still) pose(2);
+  }
+  new ResizeObserver(resize).observe(container);
+  resize();
+  if (still) return;
+
+  window.addEventListener('pointermove', (e) => {
+    pointer.x = (e.clientX / window.innerWidth - 0.5) * 2;
+    pointer.y = (e.clientY / window.innerHeight - 0.5) * 2;
+  }, { passive: true });
 
   const clock = new THREE.Clock();
-  function animate() {
-    const t = clock.getElapsedTime();
-    core.rotation.y = t * 0.22 + mx * 0.3;
-    core.rotation.x = Math.sin(t * 0.3) * 0.08 + my * 0.15;
-    rimShell.rotation.copy(core.rotation);
-    causticTex.offset.set(t * 0.015, t * 0.01);
-    particles.rotation.y = t * 0.03;
-    rimLight.position.x = Math.sin(t * 0.5) * 4;
-    rimLight.position.z = Math.cos(t * 0.5) * 4;
-
-    composer.render();
-    requestAnimationFrame(animate);
-  }
-  animate();
+  let elapsed = 2;
+  new IntersectionObserver(([entry]) => {
+    clock.getDelta();
+    renderer.setAnimationLoop(entry.isIntersecting ? () => {
+      elapsed += Math.min(clock.getDelta(), 0.05);
+      pose(elapsed);
+    } : null);
+  }).observe(container);
 }
