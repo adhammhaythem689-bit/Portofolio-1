@@ -118,3 +118,6 @@ footer a { color: var(--accent) !important; }
     html { scroll-behavior: auto; }
     * { transition: none !important; }
 }
+
+.gallery .portfolio-img:only-child { max-width: 620px; }
+.project-card .btn { margin: 0 0.6rem 0.6rem 0; }

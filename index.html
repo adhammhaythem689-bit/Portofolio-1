@@ -5,7 +5,7 @@
     <meta name="theme-color" content="#070b12">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Adham Elmessiry | Mechatronics Engineer &amp; AI Portfolio | Dubai</title>
-    <meta name="description" content="Portfolio of Adham Elmessiry, Mechatronics Engineering student at Canadian University Dubai. Robotics, AI, computer vision, embedded systems and automation projects, plus an international research traineeship at TU Bergakademie Freiberg (Germany).">
+    <meta name="description" content="Portfolio of Adham Elmessiry, Mechatronics Engineering student at Canadian University Dubai. Robotics, AI, computer vision, embedded systems and automation projects, including a gyroscope-balanced scooter and live web and IoT apps.">
     <meta name="author" content="Adham Elmessiry">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://adhammhaythem689-bit.github.io/Portofolio-1/">
@@ -73,7 +73,7 @@
 
         <h2>What Sets Me Apart</h2>
         <div class="project-card">
-            <p>I work on both sides of a robot: the hardware and the software that runs on it. On the hardware side, I have traced ECU faults on BMWs, rebuilt a motorcycle and its wiring, and tuned motor controllers. On the software side, I have trained vision models and built two working AI and app prototypes, Vunch and Wyrmcue. That lets me follow a problem from the sensor to the screen.</p>
+            <p>I work on both sides of a robot: the hardware and the software that runs on it. On the hardware side, I have traced ECU faults on BMWs, rebuilt a motorcycle and its wiring, and tuned motor controllers. On the software side, I have trained vision models and built apps people can open and use today, including a car marketplace and a leak detector that runs on a phone. That lets me follow a problem from the sensor to the screen.</p>
         </div>
 
         <h2>Education</h2>
@@ -89,6 +89,7 @@
             <p><strong>AI & Computer Vision:</strong> Machine Learning, Generative AI, YOLO Object Detection, OpenCV, Image Processing, Mistral AI</p>
             <p><strong>Embedded Systems & Electronics:</strong> Arduino, Raspberry Pi, Arduino UNO Q, Ultrasonic/LDR Sensors, CAN Bus, ECU Diagnostics</p>
             <p><strong>Control Systems & Automation:</strong> PI Control, Feedback Control, PLC Logic, Pneumatics, Hydraulics, Process Control</p>
+            <p><strong>Web & IoT:</strong> TypeScript, JavaScript, Next.js, Supabase, PostgreSQL, MQTT</p>
             <p><strong>Engineering & Mechanical:</strong> AutoCAD, MATLAB Simulink, Connected Components Workbench (CCW), BMW ISTA, 3D CAD, Stress/Fatigue Analysis</p>
         </div>
 
@@ -99,8 +100,8 @@
             <p class="date-range">Dec 2026 &ndash; Jan 2027 &middot; Freiberg, Germany</p>
             <p class="tech-tags">Chair of Automated and Autonomous Systems</p>
             <ul>
-                <li>Invited to a one-month international traineeship at Germany's national resource university, working on the development of a humanoid robot.</li>
-                <li>Covering the full project lifecycle: literature research, design, programming, and testing.</li>
+                <li>Invited to a research traineeship in Germany on the development of a humanoid robot.</li>
+                <li>The project covers literature research, design, programming and testing.</li>
             </ul>
         </div>
 
@@ -172,6 +173,23 @@
         <h2>Core Projects</h2>
 
         <div class="project-card">
+            <h3>TITAN: Self-Balancing Electric Scooter (Graduation Project)</h3>
+            <p class="tech-tags">Project Manager | Control Moment Gyroscope | ESP32 | Python Simulation</p>
+
+            <div class="gallery">
+                <img src="titan-module.jpg" alt="Top view of the TITAN gyroscope module with two flywheels" class="portfolio-img">
+                <img src="titan-simulation.jpg" alt="Simulated recovery of the scooter from a 5 degree lean" class="portfolio-img">
+            </div>
+
+            <ul>
+                <li>Leading a team of five designing a bolt-on module that uses two spinning flywheels to keep a riderless electric scooter upright at a standstill.</li>
+                <li>Responsible for the schedule, budget, procurement and risk register. The planned build costs up to AED 12,170, including contingency.</li>
+                <li>Finished the design phase in December 2026 with a design review and final report. First simulations show it can recover from a 5&deg; lean with a tuned controller, though the margin is still small.</li>
+                <li>The prototype will be built and tested in 2027.</li>
+            </ul>
+        </div>
+
+        <div class="project-card">
             <h3>RTA AI Intelligent Traffic Management Solution</h3>
             <p class="tech-tags">Computer Vision | Mistral AI | Central Fusion System</p>
             
@@ -221,19 +239,55 @@
         </div>
 
         <div class="project-card">
-            <h3>Vunch: Interactive Mobile App Prototype</h3>
-            <p class="tech-tags">UI/UX Design | Software Development | VS Code</p>
-            
+            <h3>Alsoqoor Motors: Car Marketplace Website</h3>
+            <p class="tech-tags">Next.js | TypeScript | Supabase | Arabic and English</p>
+
             <div class="gallery">
-                <img src="vunch-feed2.jpg" alt="Vunch Video Feed 1" class="portfolio-img">
-                <img src="vunch-feed3.jpg" alt="Vunch Video Feed 2" class="portfolio-img">
+                <img src="alsoqoor-home.jpg" alt="Alsoqoor Motors home page" class="portfolio-img">
+                <img src="alsoqoor-buy.jpg" alt="Alsoqoor Motors inventory page with filters" class="portfolio-img">
             </div>
-            
+
             <ul>
-                <li>Designed and built a mobile application featuring a continuous, TikTok-style video feed interface, complete with a hamburger navigation menu.</li>
-                <li>Engineered user-specific data handling, including a functional "saved videos" section featuring a dynamic red heart toggle and a custom empty state interface.</li>
+                <li>Built a live marketplace for a Dubai car business, with search, filters, side-by-side comparison, saved cars and alerts.</li>
+                <li>Made the whole site work in both Arabic and English, including right-to-left layout.</li>
+                <li>Added customer accounts, dealer pricing and an admin area for managing cars, photos and customers.</li>
             </ul>
-            <a href="https://github.com/Adham-Elmessiry/Vunch/releases" target="_blank" class="btn">View v1.0.0 Release</a>
+            <a href="https://alsoqoor-motors.vercel.app" target="_blank" rel="noopener" class="btn">Visit the website</a>
+        </div>
+
+        <div class="project-card">
+            <h3>IIoT Leak Detector and Machine Health Monitor</h3>
+            <p class="tech-tags">Industrial IoT | MQTT | JavaScript | Signal Processing</p>
+
+            <div class="gallery">
+                <img src="leak-detector.jpg" alt="Leak detector showing a probable leak alarm in simulation mode" class="portfolio-img">
+            </div>
+
+            <ul>
+                <li>Built with a team of four: a web app that turns a phone into a sensor for compressors and pumps, using its microphone and accelerometer.</li>
+                <li>Detects compressed-air leaks by listening for hiss between 4 and 8 kHz, while ignoring speech and low machine rumble. Tested on a real iPhone with a real air hiss.</li>
+                <li>Learns each machine&rsquo;s healthy baseline, then sends warnings and alarms to a live laptop dashboard over MQTT, with commands sent back to the phone.</li>
+                <li>Received full marks for the live demo in the Smart Manufacturing Systems course.</li>
+            </ul>
+            <a href="https://leafy-narwhal-ef484a.netlify.app" target="_blank" rel="noopener" class="btn">Open the live app</a>
+        </div>
+
+        <div class="project-card">
+            <h3>Vunch: Video-First Food Discovery App</h3>
+            <p class="tech-tags">Next.js | TypeScript | PostgreSQL | Product Design</p>
+
+            <div class="gallery">
+                <img src="vunch-home.jpg" alt="Vunch home page" class="portfolio-img">
+                <img src="vunch-feed2.jpg" alt="Vunch video feed" class="portfolio-img">
+            </div>
+
+            <ul>
+                <li>Designed and built a food app for Dubai where people scroll short restaurant videos, save dishes and order from the video.</li>
+                <li>Includes a customer app, a portal where restaurants manage menus and orders, and an admin area for moderation.</li>
+                <li>Online as a working demo with sample restaurants and simulated payments.</li>
+            </ul>
+            <a href="https://vunch1.vercel.app" target="_blank" rel="noopener" class="btn">Try the demo</a>
+            <a href="https://github.com/Adham-Elmessiry/Vunch/releases" target="_blank" rel="noopener" class="btn">View v1.0.0 release</a>
         </div>
 
         <div class="project-card">
@@ -250,6 +304,23 @@
                 <li>Implemented user accounts, a tiered subscription model (Guest/Pro/Enterprise), and payment integration.</li>
                 <li>Integrated real-time voice listening and instant spoken answers using generative AI.</li>
             </ul>
+            <a href="https://github.com/Adham-Elmessiry/AI-Presentation-Assistant-WIP-/releases" target="_blank" rel="noopener" class="btn">View v0.1.0-alpha release</a>
+        </div>
+
+        <div class="project-card">
+            <h3>Bitcoin Paper-Trading Bot</h3>
+            <p class="tech-tags">Python | GitHub Actions | Backtesting | Three.js</p>
+
+            <div class="gallery">
+                <img src="trading-city.jpg" alt="3D city view of the trading bot, where each building is one step of its run" class="portfolio-img">
+            </div>
+
+            <ul>
+                <li>Built a bot that tests trading rules on live market prices using simulated money only.</li>
+                <li>Runs automatically in the cloud, backtests each strategy on past data and limits losses with built-in risk rules.</li>
+                <li>Created a 3D city that shows what the bot does, where every worker is one real step of its latest run.</li>
+            </ul>
+            <a href="https://github.com/adhammhaythem689-bit/trading-bot" target="_blank" rel="noopener" class="btn">View the code</a>
         </div>
 
         <div class="project-card">
