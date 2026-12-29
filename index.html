@@ -40,6 +40,17 @@
       gtag('js', new Date());
       gtag('config', 'G-9YL1B8SMJC');
     </script>
+
+    <!-- WebGL hero scene: Three.js (PBR materials, bloom, planar reflection, ACES tone mapping) -->
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+      }
+    }
+    </script>
+    <script type="module" src="hero.js"></script>
     
     <style>
         body {
@@ -55,6 +66,29 @@
             color: white;
             text-align: center;
             padding: 4rem 2rem;
+        }
+        header.hero {
+            position: relative;
+            overflow: hidden;
+            height: min(72vh, 620px);
+            min-height: 380px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #hero-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            padding: 2rem;
+            text-shadow: 0 2px 20px rgba(0,0,0,0.6);
         }
         header h1 {
             margin: 0;
@@ -193,16 +227,24 @@
 </head>
 <body>
 
-    <header>
-        <h1>Adham Elmessiry</h1>
-        <p>Mechatronics Engineering | Robotics & Automation | Dubai, UAE</p>
-        <a href="Adham_Elmessiry_CV_PDF.pdf" class="btn" download>Download My CV</a>
+    <header class="hero">
+        <canvas id="hero-canvas"></canvas>
+        <div class="hero-content">
+            <h1>Adham Elmessiry</h1>
+            <p>Mechatronics Engineering | Robotics & Automation | Dubai, UAE</p>
+            <a href="Adham_Elmessiry_CV_PDF.pdf" class="btn" download>Download My CV</a>
+        </div>
     </header>
 
     <div class="container">
         
         <h2>About Me</h2>
         <p>I am a Mechatronics Engineering student experienced in robotics, embedded systems, automation, and automotive diagnostics. I enjoy integrating software like Python and C++ with physical hardware through sensors, control logic, and system-level troubleshooting.</p>
+
+        <h2>What Sets Me Apart</h2>
+        <div class="project-card">
+            <p>Most robotics students stop at hardware, and most AI enthusiasts never touch a sensor. I work across both: automotive diagnostics and control systems on one side, shipped AI products on the other &mdash; a food-discovery app (Vunch) and an AI presentation assistant (Wyrmcue) built and deployed end-to-end, not just prototyped. That combination of hardware fluency and real, working software is the gap most portfolios in this space don't close.</p>
+        </div>
 
         <h2>Education</h2>
         <div class="project-card">
